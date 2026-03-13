@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-NIDS | Analyze Traffic</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0e1a; --panel:#0f1629; --border:#1a2a4a; --accent:#00d4ff;
+  --green:#00ff88; --red:#ff3366; --orange:#ffaa00; --text:#c8d8e8; --muted:#5a7a9a;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0;}
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;
+  background:rgba(15,22,41,0.95);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(10px);}
+.logo{display:flex;align-items:center;gap:10px;font-size:1.3rem;font-weight:700;color:var(--accent);}
+.logo-icon{width:36px;height:36px;border:2px solid var(--accent);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;
+  box-shadow:0 0 12px var(--accent);}
+.nav-links{display:flex;gap:6px;}
+.nav-links a{padding:6px 16px;border-radius:4px;color:var(--muted);text-decoration:none;
+  font-weight:600;font-size:0.9rem;transition:all 0.2s;border:1px solid transparent;}
+.nav-links a:hover,.nav-links a.active{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,0.08);}
+.container{max-width:1200px;margin:0 auto;padding:24px;position:relative;z-index:1;}
+.page-title{margin-bottom:24px;}
+.page-title h1{font-size:1.8rem;font-weight:700;color:var(--accent);text-shadow:0 0 20px rgba(0,212,255,0.4);}
+.page-title p{color:var(--muted);font-size:0.95rem;margin-top:4px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px;margin-bottom:20px;}
+.panel-header{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border);}
+.panel-title{font-size:1rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px;}
+.feature-item label{display:block;font-size:0.75rem;color:var(--muted);text-transform:uppercase;
+  letter-spacing:0.5px;margin-bottom:4px;font-family:'Share Tech Mono',monospace;}
+.feature-item input{width:100%;padding:8px 10px;background:rgba(0,0,0,0.3);
+  border:1px solid var(--border);border-radius:4px;color:var(--text);
+  font-family:'Share Tech Mono',monospace;font-size:0.85rem;transition:border-color 0.2s;}
+.feature-item input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 8px rgba(0,212,255,0.2);}
+.form-row{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+.form-group{flex:1;min-width:160px;}
+.form-group label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;}
+.form-group input,.form-group select{width:100%;padding:10px;background:rgba(0,0,0,0.3);
+  border:1px solid var(--border);border-radius:4px;color:var(--text);
+  font-family:'Rajdhani',sans-serif;font-size:0.95rem;}
+.form-group select option{background:var(--panel);}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--accent);}
+.btn{padding:12px 24px;border-radius:6px;font-family:'Rajdhani',sans-serif;
+  font-size:0.95rem;font-weight:700;cursor:pointer;transition:all 0.2s;
+  text-transform:uppercase;letter-spacing:1px;border:none;}
+.btn-primary{background:linear-gradient(135deg,#0066cc,#00aaff);color:white;
+  box-shadow:0 0 15px rgba(0,170,255,0.3);}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 0 25px rgba(0,170,255,0.5);}
+.btn-secondary{background:rgba(26,42,74,0.8);color:var(--accent);border:1px solid var(--border);}
+.btn-secondary:hover{border-color:var(--accent);background:rgba(0,212,255,0.1);}
+.result-box{padding:20px;border-radius:8px;border:1px solid;margin-top:20px;display:none;}
+.result-box.normal{border-color:var(--green);background:rgba(0,255,136,0.05);}
+.result-box.attack{border-color:var(--red);background:rgba(255,51,102,0.05);}
+.result-box.show{display:block;}
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;}
+.r-item .r-label{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.r-item .r-val{font-size:1.4rem;font-weight:700;font-family:'Share Tech Mono',monospace;margin-top:4px;}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.preset-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);
+  background:transparent;color:var(--text);cursor:pointer;font-size:0.8rem;
+  font-family:'Rajdhani',sans-serif;font-weight:600;transition:all 0.2s;}
+.preset-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.08);}
+.preset-btn.dos{border-color:var(--red);color:var(--red);}
+.preset-btn.scan{border-color:var(--orange);color:var(--orange);}
+.preset-btn.normal{border-color:var(--green);color:var(--green);}
+.loading{display:none;text-align:center;padding:20px;color:var(--accent);}
+.spinner{font-size:2rem;animation:spin 1s linear infinite;display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.section-label{font-size:0.85rem;color:var(--accent);font-weight:700;text-transform:uppercase;
+  letter-spacing:1px;padding:8px 0;border-bottom:1px solid var(--border);margin:16px 0 12px;}
+</style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="logo"><div class="logo-icon">🛡</div>AI-NIDS</div>
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/analyze/" class="active">Analyze</a>
+    <a href="/logs/">Logs</a>
+    <a href="/admin/">Admin</a>
+  </div>
+  <div style="color:var(--muted);font-size:0.85rem;">Manual Packet Analysis</div>
+</nav>
+
+<div class="container">
+  <div class="page-title">
+    <h1>🔍 Traffic Analysis</h1>
+    <p>Input network packet features manually and classify using the trained ML model</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">⚙ Packet Configuration</div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Source IP</label>
+        <input type="text" id="src_ip" value="192.168.1.100" placeholder="e.g. 192.168.1.1">
+      </div>
+      <div class="form-group">
+        <label>Destination IP</label>
+        <input type="text" id="dst_ip" value="10.0.0.1" placeholder="e.g. 10.0.0.1">
+      </div>
+      <div class="form-group">
+        <label>Protocol</label>
+        <select id="protocol">
+          <option>TCP</option><option>UDP</option><option>ICMP</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>ML Model</label>
+        <select id="model_select">
+          <option value="RandomForest">Random Forest ⭐</option>
+          <option value="DecisionTree">Decision Tree</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <div class="section-label">Quick Presets</div>
+      <div class="presets">
+        <button class="preset-btn normal" onclick="loadPreset('normal')">✅ Normal Traffic</button>
+        <button class="preset-btn dos" onclick="loadPreset('dos')">💥 DoS Attack</button>
+        <button class="preset-btn dos" onclick="loadPreset('ddos')">🌊 DDoS Attack</button>
+        <button class="preset-btn scan" onclick="loadPreset('scan')">🔭 Port Scan</button>
+        <button class="preset-btn scan" onclick="loadPreset('brute')">🔑 Brute Force</button>
+        <button class="preset-btn" onclick="loadPreset('random')">🎲 Random</button>
+      </div>
+    </div>
+
+    <div class="section-label">Network Features (41 features — NSL-KDD format)</div>
+    <div class="features-grid" id="featuresGrid">
+      {% for f in features %}
+      <div class="feature-item">
+        <label>{{ forloop.counter }}. {{ f }}</label>
+        <input type="number" class="feat-input" id="f{{ forloop.counter0 }}" value="0" step="0.01">
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="display:flex;gap:12px;align-items:center;">
+      <button class="btn btn-primary" onclick="runPrediction()">🧠 Run ML Analysis</button>
+      <button class="btn btn-secondary" onclick="randomizeFeatures()">🎲 Randomize</button>
+      <button class="btn btn-secondary" onclick="clearFeatures()">🗑 Clear</button>
+    </div>
+
+    <div class="loading" id="loading">
+      <div class="spinner">⚙</div>
+      <div style="margin-top:8px;font-size:0.9rem;">Running ML Model...</div>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <div class="result-grid">
+        <div class="r-item"><div class="r-label">🎯 Prediction</div><div class="r-val" id="r-pred">—</div></div>
+        <div class="r-item"><div class="r-label">📊 Confidence</div><div class="r-val" id="r-conf">—</div></div>
+        <div class="r-item"><div class="r-label">⚠ Severity</div><div class="r-val" id="r-sev">—</div></div>
+        <div class="r-item"><div class="r-label">🤖 Model</div><div class="r-val" id="r-model">—</div></div>
+        <div class="r-item"><div class="r-label">📍 Source</div><div class="r-val" id="r-src">—</div></div>
+        <div class="r-item"><div class="r-label">🕐 Time</div><div class="r-val" id="r-time">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  normal: Array.from({length:41}, () => Math.random() * 0.5),
+  dos: (() => {
+    let v = Array.from({length:41}, () => 0);
+    v[4] = 80000; v[22] = 400; v[24] = 0.95; v[32] = 0.9; v[36] = 0.9;
+    return v;
+  })(),
+  ddos: (() => {
+    let v = Array.from({length:41}, () => 0);
+    v[4] = 200000; v[31] = 254; v[24] = 0.98; v[32] = 0.95; v[36] = 0.95;
+    return v;
+  })(),
+  scan: (() => {
+    let v = Array.from({length:41}, () => 0);
+    v[22] = 250; v[29] = 0.9; v[5] = 2; v[28] = 0.1;
+    return v;
+  })(),
+  brute: (() => {
+    let v = Array.from({length:41}, () => 0);
+    v[10] = 30; v[22] = 150; v[26] = 0.7; v[11] = 1;
+    return v;
+  })(),
+  random: null
+};
+
+function loadPreset(name) {
+  let vals;
+  if (name === 'random') {
+    vals = Array.from({length:41}, () => (Math.random() * 100).toFixed(2));
+  } else {
+    vals = PRESETS[name];
+  }
+  vals.forEach((v, i) => {
+    const el = document.getElementById('f'+i);
+    if (el) el.value = typeof v === 'number' ? v.toFixed(4) : v;
+  });
+}
+
+function randomizeFeatures() { loadPreset('random'); }
+function clearFeatures() {
+  for (let i = 0; i < 41; i++) {
+    const el = document.getElementById('f'+i);
+    if (el) el.value = 0;
+  }
+}
+
+async function runPrediction() {
+  const features = [];
+  for (let i = 0; i < 41; i++) {
+    const el = document.getElementById('f'+i);
+    features.push(parseFloat(el ? el.value : 0) || 0);
+  }
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('resultBox').classList.remove('show');
+
+  try {
+    const resp = await fetch('/api/predict/', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        features, model: document.getElementById('model_select').value,
+        src_ip: document.getElementById('src_ip').value,
+        dst_ip: document.getElementById('dst_ip').value,
+        protocol: document.getElementById('protocol').value,
+      })
+    });
+    const data = await resp.json();
+    document.getElementById('loading').style.display = 'none';
+    const box = document.getElementById('resultBox');
+    box.className = 'result-box ' + (data.prediction === 'Normal' ? 'normal' : 'attack') + ' show';
+    const sevColor = {HIGH:'#ff3366',CRITICAL:'#ff0055',MEDIUM:'#ffaa00',LOW:'#00ff88'}[data.severity] || '#c8d8e8';
+    document.getElementById('r-pred').textContent = data.prediction;
+    document.getElementById('r-pred').style.color = data.prediction === 'Normal' ? '#00ff88' : '#ff3366';
+    document.getElementById('r-conf').textContent = data.confidence + '%';
+    document.getElementById('r-sev').textContent = data.severity;
+    document.getElementById('r-sev').style.color = sevColor;
+    document.getElementById('r-model').textContent = data.model_used || document.getElementById('model_select').value;
+    document.getElementById('r-src').textContent = data.src_ip;
+    document.getElementById('r-time').textContent = data.timestamp || new Date().toLocaleTimeString();
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    alert('Error: ' + e.message);
+  }
+}
+</script>
+</body>
+</html>

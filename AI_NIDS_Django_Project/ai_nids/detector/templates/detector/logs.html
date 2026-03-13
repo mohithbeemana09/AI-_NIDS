@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-NIDS | Detection Logs</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0e1a;--panel:#0f1629;--border:#1a2a4a;--accent:#00d4ff;--green:#00ff88;--red:#ff3366;--orange:#ffaa00;--text:#c8d8e8;--muted:#5a7a9a;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:rgba(15,22,41,0.95);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;font-size:1.3rem;font-weight:700;color:var(--accent);}
+.logo-icon{width:36px;height:36px;border:2px solid var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px var(--accent);}
+.nav-links{display:flex;gap:6px;}
+.nav-links a{padding:6px 16px;border-radius:4px;color:var(--muted);text-decoration:none;font-weight:600;font-size:0.9rem;border:1px solid transparent;transition:all 0.2s;}
+.nav-links a:hover,.nav-links a.active{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,0.08);}
+.container{max-width:1400px;margin:0 auto;padding:24px;position:relative;z-index:1;}
+.page-title{margin-bottom:24px;}
+.page-title h1{font-size:1.8rem;font-weight:700;color:var(--accent);}
+.page-title p{color:var(--muted);font-size:0.95rem;margin-top:4px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px;}
+table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+th{padding:12px 14px;text-align:left;color:var(--muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;border-bottom:2px solid var(--border);}
+td{padding:12px 14px;border-bottom:1px solid rgba(26,42,74,0.5);font-family:'Share Tech Mono',monospace;font-size:0.82rem;}
+tr:hover td{background:rgba(0,212,255,0.04);}
+.badge{padding:3px 10px;border-radius:3px;font-size:0.7rem;font-weight:700;font-family:'Share Tech Mono',monospace;}
+.badge.HIGH{background:rgba(255,51,102,0.2);color:var(--red);border:1px solid var(--red);}
+.badge.CRITICAL{background:rgba(255,0,85,0.2);color:#ff0055;border:1px solid #ff0055;}
+.badge.MEDIUM{background:rgba(255,170,0,0.2);color:var(--orange);border:1px solid var(--orange);}
+.badge.LOW{background:rgba(0,255,136,0.2);color:var(--green);border:1px solid var(--green);}
+.badge.Normal{background:rgba(90,122,154,0.2);color:var(--muted);border:1px solid var(--muted);}
+.pred-normal{color:var(--green);font-weight:700;}
+.pred-attack{color:var(--red);font-weight:700;}
+.pred-dos,.pred-ddos{color:#ff6688;}
+.pred-scan{color:var(--orange);}
+.filters{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.filter-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:0.8rem;font-family:'Rajdhani',sans-serif;font-weight:600;}
+.filter-btn:hover,.filter-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.08);}
+.search-bar{padding:8px 14px;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:0.9rem;width:300px;}
+.search-bar:focus{outline:none;border-color:var(--accent);}
+.empty{text-align:center;padding:40px;color:var(--muted);}
+</style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="logo"><div class="logo-icon">🛡</div>AI-NIDS</div>
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/analyze/">Analyze</a>
+    <a href="/logs/" class="active">Logs</a>
+    <a href="/admin/">Admin</a>
+  </div>
+  <div style="color:var(--muted);font-size:0.85rem;">{{ logs|length }} records shown</div>
+</nav>
+
+<div class="container">
+  <div class="page-title">
+    <h1>📋 Detection Logs</h1>
+    <p>Complete history of all analyzed network packets and detection results</p>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+      <div class="filters">
+        <button class="filter-btn active" onclick="filterTable('all',this)">All</button>
+        <button class="filter-btn" onclick="filterTable('Normal',this)">Normal</button>
+        <button class="filter-btn" onclick="filterTable('DoS',this)">DoS</button>
+        <button class="filter-btn" onclick="filterTable('DDoS',this)">DDoS</button>
+        <button class="filter-btn" onclick="filterTable('PortScan',this)">Port Scan</button>
+        <button class="filter-btn" onclick="filterTable('BruteForce',this)">Brute Force</button>
+        <button class="filter-btn" onclick="filterTable('HIGH',this)">⚠ High</button>
+      </div>
+      <input type="text" class="search-bar" placeholder="🔍 Search IP, type..." oninput="searchTable(this.value)">
+    </div>
+
+    {% if logs %}
+    <table id="logTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Timestamp</th>
+          <th>Source IP</th>
+          <th>Dest IP</th>
+          <th>Protocol</th>
+          <th>Prediction</th>
+          <th>Confidence</th>
+          <th>Severity</th>
+          <th>Model</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr data-pred="{{ log.prediction }}" data-sev="{{ log.severity }}"
+            data-search="{{ log.src_ip }} {{ log.dst_ip }} {{ log.prediction }} {{ log.protocol }}">
+          <td style="color:var(--muted);">{{ forloop.counter }}</td>
+          <td>{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+          <td>{{ log.src_ip }}</td>
+          <td>{{ log.dst_ip }}</td>
+          <td><span style="color:{% if log.protocol == 'TCP' %}var(--accent){% elif log.protocol == 'UDP' %}var(--orange){% else %}var(--green){% endif %}">{{ log.protocol }}</span></td>
+          <td class="{% if log.prediction == 'Normal' %}pred-normal{% else %}pred-attack{% endif %}">
+            {{ log.prediction }}
+          </td>
+          <td>{{ log.confidence }}%</td>
+          <td><span class="badge {{ log.severity }}">{{ log.severity }}</span></td>
+          <td style="color:var(--muted);">{{ log.model_used }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+      <div style="font-size:3rem;">📭</div>
+      <div style="margin-top:12px;">No detection logs yet.</div>
+      <div style="margin-top:8px;font-size:0.85rem;">Go to <a href="/" style="color:var(--accent);">Dashboard</a> and run simulations.</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+function filterTable(filter, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#logTable tbody tr').forEach(row => {
+    if (filter === 'all') { row.style.display=''; return; }
+    const pred = row.dataset.pred;
+    const sev = row.dataset.sev;
+    row.style.display = (pred === filter || sev === filter) ? '' : 'none';
+  });
+}
+function searchTable(q) {
+  const query = q.toLowerCase();
+  document.querySelectorAll('#logTable tbody tr').forEach(row => {
+    row.style.display = row.dataset.search.toLowerCase().includes(query) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

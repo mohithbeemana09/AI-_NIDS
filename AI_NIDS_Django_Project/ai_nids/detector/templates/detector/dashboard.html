@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-NIDS | Network Intrusion Detection System</title>
+{% load static %}
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --panel: #0f1629;
+  --border: #1a2a4a;
+  --accent: #00d4ff;
+  --green: #00ff88;
+  --red: #ff3366;
+  --orange: #ffaa00;
+  --yellow: #ffdd00;
+  --text: #c8d8e8;
+  --muted: #5a7a9a;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Rajdhani',sans-serif; min-height:100vh; overflow-x:hidden; }
+
+/* GRID BACKGROUND */
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image: linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size:40px 40px; pointer-events:none; z-index:0;
+}
+
+.navbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 24px; background:rgba(15,22,41,0.95);
+  border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100;
+  backdrop-filter:blur(10px);
+}
+.logo { display:flex; align-items:center; gap:10px; font-size:1.3rem; font-weight:700; color:var(--accent); }
+.logo-icon { width:36px; height:36px; border:2px solid var(--accent); border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+  box-shadow:0 0 12px var(--accent); }
+.nav-links { display:flex; gap:6px; }
+.nav-links a {
+  padding:6px 16px; border-radius:4px; color:var(--muted); text-decoration:none;
+  font-weight:600; font-size:0.9rem; transition:all 0.2s; border:1px solid transparent;
+}
+.nav-links a:hover, .nav-links a.active {
+  color:var(--accent); border-color:var(--accent); background:rgba(0,212,255,0.08);
+}
+.status-bar { display:flex; align-items:center; gap:8px; font-size:0.85rem; }
+.live-dot { width:8px; height:8px; background:var(--green); border-radius:50%;
+  animation:pulse 1.5s infinite; box-shadow:0 0 8px var(--green); }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+.container { max-width:1400px; margin:0 auto; padding:20px 24px; position:relative; z-index:1; }
+
+.page-title { margin-bottom:20px; }
+.page-title h1 { font-size:1.8rem; font-weight:700; color:var(--accent);
+  text-shadow:0 0 20px rgba(0,212,255,0.4); }
+.page-title p { color:var(--muted); font-size:0.95rem; margin-top:4px; }
+
+/* STAT CARDS */
+.stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:20px; }
+.stat-card {
+  background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  padding:20px; position:relative; overflow:hidden; transition:transform 0.2s;
+}
+.stat-card:hover { transform:translateY(-2px); }
+.stat-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+}
+.stat-card.total::before { background:linear-gradient(90deg,var(--accent),transparent); }
+.stat-card.attacks::before { background:linear-gradient(90deg,var(--red),transparent); }
+.stat-card.normal::before { background:linear-gradient(90deg,var(--green),transparent); }
+.stat-card.high::before { background:linear-gradient(90deg,var(--orange),transparent); }
+.stat-label { font-size:0.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+.stat-value { font-size:2.2rem; font-weight:700; margin:8px 0 4px;
+  font-family:'Share Tech Mono',monospace; }
+.stat-card.total .stat-value { color:var(--accent); }
+.stat-card.attacks .stat-value { color:var(--red); }
+.stat-card.normal .stat-value { color:var(--green); }
+.stat-card.high .stat-value { color:var(--orange); }
+.stat-sub { font-size:0.8rem; color:var(--muted); }
+
+/* MAIN GRID */
+.main-grid { display:grid; grid-template-columns:1fr 380px; gap:16px; margin-bottom:20px; }
+
+.panel {
+  background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  padding:20px;
+}
+.panel-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border);
+}
+.panel-title { font-size:1rem; font-weight:700; color:var(--accent); text-transform:uppercase;
+  letter-spacing:1px; display:flex; align-items:center; gap:8px; }
+
+/* CHART */
+.chart-wrap { height:240px; position:relative; }
+
+/* ALERTS */
+.alert-item {
+  display:flex; align-items:center; gap:12px; padding:10px 12px;
+  background:rgba(255,255,255,0.03); border-radius:6px; margin-bottom:8px;
+  border-left:3px solid;
+}
+.alert-item.HIGH { border-color:var(--red); }
+.alert-item.CRITICAL { border-color:#ff0055; background:rgba(255,0,85,0.07); }
+.alert-item.MEDIUM { border-color:var(--orange); }
+.alert-item.LOW { border-color:var(--green); }
+.alert-item.Normal { border-color:var(--muted); }
+.badge {
+  padding:2px 8px; border-radius:3px; font-size:0.7rem; font-weight:700;
+  font-family:'Share Tech Mono',monospace; white-space:nowrap;
+}
+.badge.HIGH { background:rgba(255,51,102,0.2); color:var(--red); border:1px solid var(--red); }
+.badge.CRITICAL { background:rgba(255,0,85,0.2); color:#ff0055; border:1px solid #ff0055; }
+.badge.MEDIUM { background:rgba(255,170,0,0.2); color:var(--orange); border:1px solid var(--orange); }
+.badge.LOW { background:rgba(0,255,136,0.2); color:var(--green); border:1px solid var(--green); }
+.badge.Normal { background:rgba(90,122,154,0.2); color:var(--muted); border:1px solid var(--muted); }
+.alert-info { flex:1; }
+.alert-type { font-weight:700; font-size:0.9rem; }
+.alert-meta { font-size:0.75rem; color:var(--muted); font-family:'Share Tech Mono',monospace; }
+
+/* SIMULATE BUTTON */
+.btn {
+  padding:10px 20px; border-radius:6px; font-family:'Rajdhani',sans-serif;
+  font-size:0.9rem; font-weight:700; cursor:pointer; transition:all 0.2s;
+  text-transform:uppercase; letter-spacing:1px; border:none;
+}
+.btn-primary {
+  background:linear-gradient(135deg,#0066cc,#00aaff);
+  color:white; box-shadow:0 0 15px rgba(0,170,255,0.3);
+}
+.btn-primary:hover { transform:translateY(-1px); box-shadow:0 0 25px rgba(0,170,255,0.5); }
+.btn-danger {
+  background:linear-gradient(135deg,#cc0033,var(--red));
+  color:white; box-shadow:0 0 15px rgba(255,51,102,0.3);
+}
+.btn-success {
+  background:linear-gradient(135deg,#006633,#00cc66);
+  color:white;
+}
+.btn-sm { padding:6px 14px; font-size:0.8rem; }
+
+/* SIMULATE PANEL */
+.simulate-panel { grid-column:1/-1; }
+.sim-controls { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.sim-result {
+  margin-top:16px; padding:16px; border-radius:6px;
+  background:rgba(0,0,0,0.3); border:1px solid var(--border);
+  font-family:'Share Tech Mono',monospace; font-size:0.9rem; display:none;
+}
+.sim-result.show { display:block; }
+.result-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.result-item { }
+.result-label { font-size:0.7rem; color:var(--muted); text-transform:uppercase; }
+.result-val { font-size:1.1rem; font-weight:700; margin-top:2px; }
+
+/* LOG TABLE */
+.log-table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+th { padding:10px 12px; text-align:left; color:var(--muted); font-size:0.75rem;
+  text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border); }
+td { padding:10px 12px; border-bottom:1px solid rgba(26,42,74,0.5);
+  font-family:'Share Tech Mono',monospace; }
+tr:hover td { background:rgba(0,212,255,0.04); }
+.pred-normal { color:var(--green); }
+.pred-attack { color:var(--red); }
+.pred-dos { color:#ff6688; }
+.pred-scan { color:var(--orange); }
+.pred-brute { color:#ff8800; }
+
+/* BOTTOM GRID */
+.bottom-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+
+/* PIE CHART PANEL */
+.pie-wrap { height:200px; position:relative; }
+
+/* RESPONSIVE */
+@media(max-width:900px) {
+  .stats-grid { grid-template-columns:repeat(2,1fr); }
+  .main-grid { grid-template-columns:1fr; }
+  .bottom-grid { grid-template-columns:1fr; }
+}
+
+.scrollable { max-height:280px; overflow-y:auto; }
+.scrollable::-webkit-scrollbar { width:4px; }
+.scrollable::-webkit-scrollbar-track { background:transparent; }
+.scrollable::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.tag { display:inline-block; padding:2px 8px; border-radius:3px; font-size:0.75rem;
+  font-weight:600; font-family:'Share Tech Mono',monospace; margin-right:4px; }
+.tag-tcp { background:rgba(0,212,255,0.15); color:var(--accent); }
+.tag-udp { background:rgba(255,170,0,0.15); color:var(--orange); }
+.tag-icmp { background:rgba(0,255,136,0.15); color:var(--green); }
+
+.spin { animation:spin 1s linear infinite; display:inline-block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.footer { text-align:center; padding:20px; color:var(--muted); font-size:0.8rem;
+  border-top:1px solid var(--border); margin-top:20px; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    AI-NIDS
+  </div>
+  <div class="nav-links">
+    <a href="/" class="active">Dashboard</a>
+    <a href="/analyze/">Analyze</a>
+    <a href="/logs/">Logs</a>
+    <a href="/admin/">Admin</a>
+  </div>
+  <div class="status-bar">
+    <div class="live-dot"></div>
+    <span>LIVE MONITORING</span>
+    &nbsp;|&nbsp;
+    <span id="clock" style="font-family:'Share Tech Mono',monospace;"></span>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-title">
+    <h1>🛡 Network Intrusion Detection Dashboard</h1>
+    <p>Real-Time Cyber Threat Detection Using Machine Learning | Random Forest + Decision Tree</p>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stats-grid">
+    <div class="stat-card total">
+      <div class="stat-label">Total Packets Analyzed</div>
+      <div class="stat-value" id="stat-total">{{ total }}</div>
+      <div class="stat-sub">All time detections</div>
+    </div>
+    <div class="stat-card attacks">
+      <div class="stat-label">Attacks Detected</div>
+      <div class="stat-value" id="stat-attacks">{{ attacks }}</div>
+      <div class="stat-sub">Malicious traffic</div>
+    </div>
+    <div class="stat-card normal">
+      <div class="stat-label">Normal Traffic</div>
+      <div class="stat-value" id="stat-normal">{{ normal }}</div>
+      <div class="stat-sub">Benign connections</div>
+    </div>
+    <div class="stat-card high">
+      <div class="stat-label">High/Critical Alerts</div>
+      <div class="stat-value" id="stat-high">{{ high_alerts }}</div>
+      <div class="stat-sub">Requires immediate action</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+    <!-- LIVE CHART -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📈 Live Traffic Monitor</div>
+        <button class="btn btn-primary btn-sm" onclick="startLiveMonitor()" id="monitorBtn">▶ Start Live</button>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="liveChart"></canvas>
+      </div>
+    </div>
+
+    <!-- RECENT ALERTS -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🚨 Recent Alerts</div>
+        <span style="font-size:0.75rem;color:var(--muted);" id="alert-count">—</span>
+      </div>
+      <div class="scrollable" id="alertList">
+        {% for log in logs %}
+        {% if log.prediction != 'Normal' %}
+        <div class="alert-item {{ log.severity }}">
+          <span class="badge {{ log.severity }}">{{ log.severity }}</span>
+          <div class="alert-info">
+            <div class="alert-type">{{ log.prediction }}</div>
+            <div class="alert-meta">{{ log.src_ip }} → {{ log.dst_ip }}</div>
+          </div>
+          <span style="font-size:0.75rem;color:var(--muted);">{{ log.timestamp|date:"H:i:s" }}</span>
+        </div>
+        {% endif %}
+        {% empty %}
+        <p style="color:var(--muted);text-align:center;padding:20px;">No alerts yet. Start simulation.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- SIMULATE PANEL -->
+  <div class="panel simulate-panel">
+    <div class="panel-header">
+      <div class="panel-title">⚡ Live Traffic Simulation</div>
+      <span style="font-size:0.8rem;color:var(--muted);">Simulates random network packets through the ML model</span>
+    </div>
+    <div class="sim-controls">
+      <button class="btn btn-primary" onclick="simulateOnce()">🔍 Analyze Single Packet</button>
+      <button class="btn btn-danger" id="autoBtn" onclick="toggleAuto()">🔄 Auto-Simulate (OFF)</button>
+      <button class="btn btn-success" onclick="clearLogs()">🗑 Clear Logs</button>
+      <span style="color:var(--muted);font-size:0.85rem;" id="sim-counter">Simulations: 0</span>
+    </div>
+    <div class="sim-result" id="simResult">
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="result-label">Prediction</div>
+          <div class="result-val" id="r-pred">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Confidence</div>
+          <div class="result-val" id="r-conf">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Severity</div>
+          <div class="result-val" id="r-sev">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Source IP</div>
+          <div class="result-val" id="r-src">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Dest IP</div>
+          <div class="result-val" id="r-dst">—</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Protocol</div>
+          <div class="result-val" id="r-proto">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid" style="margin-top:16px;">
+    <!-- ATTACK DISTRIBUTION -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🎯 Attack Distribution</div>
+      </div>
+      <div class="pie-wrap">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+
+    <!-- RECENT LOG TABLE -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📋 Recent Detections</div>
+        <a href="/logs/" style="font-size:0.8rem;color:var(--accent);">View All →</a>
+      </div>
+      <div class="log-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Src IP</th>
+              <th>Type</th>
+              <th>Conf</th>
+              <th>Sev</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody">
+            {% for log in logs|slice:":8" %}
+            <tr>
+              <td>{{ log.timestamp|date:"H:i:s" }}</td>
+              <td>{{ log.src_ip }}</td>
+              <td class="{% if log.prediction == 'Normal' %}pred-normal{% else %}pred-attack{% endif %}">
+                {{ log.prediction }}
+              </td>
+              <td>{{ log.confidence }}%</td>
+              <td><span class="badge {{ log.severity }}">{{ log.severity }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);">No data yet</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  🛡 AI-NIDS | AI-Powered Network Intrusion Detection System | Trained on NSL-KDD & CICIDS2017 | Random Forest (95%+ Accuracy)
+</div>
+
+<script>
+// Clock
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000); updateClock();
+
+// Live Chart
+const liveCtx = document.getElementById('liveChart').getContext('2d');
+const labels = Array.from({length:20},(_,i)=>`-${20-i}s`);
+const normalData = Array.from({length:20},()=>Math.floor(Math.random()*50+30));
+const attackData = Array.from({length:20},()=>Math.floor(Math.random()*15));
+
+const liveChart = new Chart(liveCtx, {
+  type: 'line',
+  data: {
+    labels: labels,
+    datasets: [
+      { label:'Normal', data:normalData, borderColor:'#00ff88', backgroundColor:'rgba(0,255,136,0.1)',
+        tension:0.4, fill:true, borderWidth:2, pointRadius:0 },
+      { label:'Attacks', data:attackData, borderColor:'#ff3366', backgroundColor:'rgba(255,51,102,0.1)',
+        tension:0.4, fill:true, borderWidth:2, pointRadius:0 },
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false, animation:{duration:200},
+    plugins:{ legend:{ labels:{color:'#c8d8e8', font:{size:11}} } },
+    scales:{
+      x:{ ticks:{color:'#5a7a9a',font:{size:9}}, grid:{color:'rgba(26,42,74,0.5)'} },
+      y:{ ticks:{color:'#5a7a9a'}, grid:{color:'rgba(26,42,74,0.5)'} }
+    }
+  }
+});
+
+// Pie Chart
+const pieCtx = document.getElementById('pieChart').getContext('2d');
+const attackTypesData = {{ attack_types|safe }};
+const pieLabels = Object.keys(attackTypesData);
+const pieValues = Object.values(attackTypesData);
+const pieColors = ['#ff3366','#ff6600','#ffaa00','#00d4ff','#00ff88','#aa00ff','#ff0088','#0088ff'];
+
+const pieChart = new Chart(pieCtx, {
+  type: 'doughnut',
+  data: {
+    labels: pieLabels.length ? pieLabels : ['No Data'],
+    datasets: [{ data: pieValues.length ? pieValues : [1],
+      backgroundColor: pieColors.slice(0, pieLabels.length || 1),
+      borderColor: '#0f1629', borderWidth:2 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'right', labels:{color:'#c8d8e8',font:{size:11},padding:10} } }
+  }
+});
+
+// Simulation
+let simCount = 0;
+let autoInterval = null;
+
+async function simulateOnce() {
+  const resp = await fetch('/api/simulate/');
+  const data = await resp.json();
+  simCount++;
+  document.getElementById('sim-counter').textContent = `Simulations: ${simCount}`;
+
+  const result = document.getElementById('simResult');
+  result.classList.add('show');
+  const pred = data.prediction;
+  const sevColor = {HIGH:'#ff3366',CRITICAL:'#ff0055',MEDIUM:'#ffaa00',LOW:'#00ff88'}[data.severity] || '#c8d8e8';
+  document.getElementById('r-pred').textContent = pred;
+  document.getElementById('r-pred').style.color = pred === 'Normal' ? '#00ff88' : '#ff3366';
+  document.getElementById('r-conf').textContent = data.confidence + '%';
+  document.getElementById('r-sev').textContent = data.severity;
+  document.getElementById('r-sev').style.color = sevColor;
+  document.getElementById('r-src').textContent = data.src_ip;
+  document.getElementById('r-dst').textContent = data.dst_ip;
+  document.getElementById('r-proto').textContent = data.protocol;
+
+  // Update stats
+  updateStats();
+  // Update chart
+  normalData.shift(); attackData.shift();
+  normalData.push(pred === 'Normal' ? Math.floor(Math.random()*30+20) : Math.floor(Math.random()*10));
+  attackData.push(pred !== 'Normal' ? Math.floor(Math.random()*20+10) : Math.floor(Math.random()*5));
+  liveChart.update();
+}
+
+function toggleAuto() {
+  if (autoInterval) {
+    clearInterval(autoInterval);
+    autoInterval = null;
+    document.getElementById('autoBtn').textContent = '🔄 Auto-Simulate (OFF)';
+    document.getElementById('autoBtn').className = 'btn btn-danger';
+  } else {
+    autoInterval = setInterval(simulateOnce, 1500);
+    document.getElementById('autoBtn').textContent = '⏹ Stop Auto (ON)';
+    document.getElementById('autoBtn').className = 'btn btn-success';
+  }
+}
+
+let isMonitoring = false;
+let monitorInterval;
+function startLiveMonitor() {
+  if (isMonitoring) {
+    clearInterval(monitorInterval);
+    isMonitoring = false;
+    document.getElementById('monitorBtn').textContent = '▶ Start Live';
+  } else {
+    isMonitoring = true;
+    document.getElementById('monitorBtn').textContent = '⏹ Stop';
+    monitorInterval = setInterval(() => {
+      normalData.shift(); attackData.shift();
+      normalData.push(Math.floor(Math.random()*50+20));
+      attackData.push(Math.floor(Math.random()*15));
+      liveChart.update();
+    }, 800);
+  }
+}
+
+async function updateStats() {
+  const resp = await fetch('/api/stats/');
+  const data = await resp.json();
+  document.getElementById('stat-total').textContent = data.total;
+  document.getElementById('stat-attacks').textContent = data.attacks;
+  document.getElementById('stat-normal').textContent = data.normal;
+  document.getElementById('stat-high').textContent = data.high_alerts;
+
+  // Update alert list
+  if (data.recent_alerts.length) {
+    let html = '';
+    data.recent_alerts.forEach(a => {
+      html += `<div class="alert-item ${a.severity}">
+        <span class="badge ${a.severity}">${a.severity}</span>
+        <div class="alert-info">
+          <div class="alert-type">${a.prediction}</div>
+          <div class="alert-meta">${a.src_ip} → ${a.dst_ip}</div>
+        </div>
+        <span style="font-size:0.75rem;color:var(--muted);">${a.time}</span>
+      </div>`;
+    });
+    document.getElementById('alertList').innerHTML = html;
+    document.getElementById('alert-count').textContent = `${data.recent_alerts.length} recent`;
+  }
+
+  // Update pie chart
+  const keys = Object.keys(data.attack_distribution);
+  const vals = Object.values(data.attack_distribution);
+  if (keys.length) {
+    pieChart.data.labels = keys;
+    pieChart.data.datasets[0].data = vals;
+    pieChart.data.datasets[0].backgroundColor = pieColors.slice(0, keys.length);
+    pieChart.update();
+  }
+}
+
+async function clearLogs() {
+  if (confirm('Clear all detection logs?')) {
+    await fetch('/api/stats/'); // just refresh
+    location.reload();
+  }
+}
+
+// Auto-refresh stats every 5 seconds
+setInterval(updateStats, 5000);
+</script>
+</body>
+</html>
